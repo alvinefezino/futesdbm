@@ -1,0 +1,42 @@
+name: Staging SMS worker
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staging-sms-worker
+  cancel-in-progress: false
+
+jobs:
+  invoke-staging-worker:
+    if: ${{ vars.STAGING_SMS_WORKER_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Invoke staging worker
+        env:
+          WORKER_URL: ${{ secrets.STAGING_SMS_WORKER_URL }}
+          WORKER_SECRET: ${{ secrets.STAGING_SMS_WORKER_SECRET }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$WORKER_URL" || -z "$WORKER_SECRET" ]]; then
+            echo "Staging worker URL or secret is not configured." >&2
+            exit 1
+          fi
+          case "$WORKER_URL" in
+            https://*/api/internal/sms-worker) ;;
+            *)
+              echo "Worker URL must be HTTPS and end in /api/internal/sms-worker." >&2
+              exit 1
+              ;;
+          esac
+          curl --fail-with-body --silent --show-error --max-time 60 \
+            --request POST "$WORKER_URL" \
+            --header "Authorization: Bearer $WORKER_SECRET" \
+            --header "Content-Type: application/json" \
+            --data '{}'

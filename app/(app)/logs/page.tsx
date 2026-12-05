@@ -39,7 +39,7 @@ export default async function Logs({ searchParams }: { searchParams: Promise<SP>
                 <td data-label="Recipient"><strong>{l.stakeholders?.name ?? "Removed record"}</strong><br /><span className="mono muted">{l.stakeholders?.email}</span></td>
                 <td data-label="Category">{l.stakeholders ? ROLE_LABEL[l.stakeholders.role] : ""}</td>
                 <td data-label="Status"><Status s={l.status} />{l.error && <div className="muted" style={{ fontSize: 14 }}>{l.error}</div>}</td>
-                <td data-label="Message">{l.subject ? <strong>{l.subject}<br /></strong> : null}{l.message}</td>
+                <td data-label="Message" className="wrap">{l.subject ? <strong>{l.subject}<br /></strong> : null}{l.message}</td>
               </tr>
             ))}
             {!rows.length && <tr><td colSpan={5} className="muted">No records match.</td></tr>}

@@ -1,44 +1,60 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import RemoveButton from "@/components/RemoveButton";
-import { importCsv, toggleActive } from "@/actions/stakeholders";
-import { ROLE_LABEL, type Stakeholder } from "@/lib/types";
+import ContactsTable from "@/components/ContactsTable";
+import { applySearch } from "@/lib/audience";
+import { ROLES, ROLE_PLURAL, type Stakeholder } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
-type SP = { q?: string; role?: string; status?: string; imported?: string; skipped?: string; error?: string };
+const PAGE = 50;
+type SP = { q?: string; role?: string; status?: string; page?: string };
 
 export default async function Contacts({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
+  const page = Math.max(1, Number(sp.page) || 1);
   const sb = await createClient();
-  let q = sb.from("stakeholders").select("*").order("id", { ascending: false });
+  let q = sb.from("stakeholders").select("*", { count: "exact" }).order("id", { ascending: false }).range((page - 1) * PAGE, page * PAGE - 1);
   if (sp.role && sp.role !== "all") q = q.eq("role", sp.role);
   if (sp.status === "active") q = q.eq("active", true);
   if (sp.status === "inactive") q = q.eq("active", false);
-  if (sp.q) { const t = sp.q.replace(/[,()%]/g, ""); q = q.or(`first_name.ilike.%${t}%,last_name.ilike.%${t}%,matric_no.ilike.%${t}%,email.ilike.%${t}%`); }
-  const [{ data }, { count }] = await Promise.all([q, sb.from("stakeholders").select("*", { count: "exact", head: true })]);
+  if (sp.q) q = applySearch(q, sp.q);
+  const roleCount = (r?: string) => sb.from("stakeholders").select("*", { count: "exact", head: true }).match(r ? { role: r } : {});
+  const [{ data, count }, ...rc] = await Promise.all([q, roleCount(), ...ROLES.map((r) => roleCount(r))]);
   const rows = (data ?? []) as Stakeholder[];
+  const total = count ?? 0;
+  const pages = Math.max(1, Math.ceil(total / PAGE));
+  const params = (o: { role?: string; page?: number } = {}) => {
+    const u = new URLSearchParams();
+    if (sp.q) u.set("q", sp.q);
+    const role = "role" in o ? o.role : sp.role;
+    if (role && role !== "all") u.set("role", role);
+    if (sp.status && sp.status !== "all") u.set("status", sp.status);
+    if (o.page && o.page > 1) u.set("page", String(o.page));
+    return u.toString();
+  };
+  const href = (p: number) => `/contacts?${params({ page: p })}`;
+  const filtered = !!(sp.q || (sp.role && sp.role !== "all") || (sp.status && sp.status !== "all"));
+  const chips: [string, string, number][] = [["all", "All", rc[0].count ?? 0], ...ROLES.map((r, i) => [r, ROLE_PLURAL[r], rc[i + 1].count ?? 0] as [string, string, number])];
 
   return (
     <>
       <h1>Contacts Directory (futes.edu.ng)</h1>
-      <p className="sub">Relational registry of FUTES students, endowment donors, and governing dignitaries.</p>
-      {sp.imported && <p role="status" className="ok">{sp.imported} records imported{Number(sp.skipped) ? `, ${sp.skipped} skipped (missing or invalid fields)` : ""}.</p>}
-      {sp.error && <p role="alert" className="bad">{sp.error}</p>}
+      <p className="sub">Relational registry of FUTES students, donors, and prospects.</p>
       <div className="row" style={{ marginBottom: 16 }}>
-        <form action={importCsv} className="row">
-          <input type="file" name="file" accept=".csv" aria-label="CSV file to import" required />
-          <button className="btn">Import CSV</button>
-        </form>
+        <Link className="btn" href="/contacts/import">Import from Excel or CSV</Link>
         <a className="btn" href="/api/export?type=contacts">Export CSV</a>
         <Link className="btn pri" href="/contacts/new">Add Stakeholder</Link>
       </div>
-      <p className="muted" style={{ marginTop: -8 }}>CSV columns: first_name, last_name, role (student, donor or dignitary), matric_no, email, phone, active.</p>
+      <div className="row" style={{ marginBottom: 12 }}>
+        {chips.map(([k, label, n]) => (
+          <Link key={k} className="opt" href={`/contacts?${params({ role: k })}`} aria-current={(sp.role ?? "all") === k ? "true" : undefined}>{label} <small style={{ display: "inline", opacity: 0.75 }}>{n.toLocaleString()}</small></Link>
+        ))}
+      </div>
       <form className="card" method="get">
         <label htmlFor="q" style={{ marginTop: 0 }}>Search</label>
         <input id="q" type="search" name="q" defaultValue={sp.q} placeholder="Search by name, matric number, or email" />
         <div className="row" style={{ marginTop: 12 }}>
           <select name="role" defaultValue={sp.role ?? "all"} aria-label="Category" style={{ width: "auto" }}>
-            <option value="all">All Roles</option><option value="student">Students</option><option value="donor">Donors</option><option value="dignitary">Dignitaries</option>
+            <option value="all">All Roles</option><option value="student">Students</option><option value="donor">Donors</option><option value="prospect">Prospects</option>
           </select>
           <select name="status" defaultValue={sp.status ?? "all"} aria-label="Status" style={{ width: "auto" }}>
             <option value="all">All</option><option value="active">Active</option><option value="inactive">Inactive</option>
@@ -46,31 +62,21 @@ export default async function Contacts({ searchParams }: { searchParams: Promise
           <button className="btn pri">Apply filters</button>
         </div>
       </form>
-      <p className="muted">Showing <strong style={{ color: "var(--text)" }}>{rows.length}</strong> of <strong style={{ color: "var(--text)" }}>{count ?? 0}</strong> stakeholders</p>
-      <div className="tbl">
-        <table>
-          <thead><tr><th>ID</th><th>Name</th><th>Matric No.</th><th>Category</th><th>Email</th><th>Status</th><th>Action</th></tr></thead>
-          <tbody>
-            {rows.map((c) => (
-              <tr key={c.id}>
-                <td data-label="ID" className="muted">#{c.id}</td>
-                <td data-label="Name"><strong>{c.name}</strong></td>
-                <td data-label="Matric No." className="mono">{c.matric_no || "-"}</td>
-                <td data-label="Category">{ROLE_LABEL[c.role]}</td>
-                <td data-label="Email" className="mono">{c.email}</td>
-                <td data-label="Status">
-                  <form action={toggleActive}>
-                    <input type="hidden" name="id" value={c.id} /><input type="hidden" name="next" value={String(!c.active)} />
-                    <button className="btn" aria-label={`${c.active ? "Deactivate" : "Activate"} ${c.name}`}>{c.active ? "Active" : "Inactive"}</button>
-                  </form>
-                </td>
-                <td data-label="Action"><RemoveButton id={c.id} name={c.name} /></td>
-              </tr>
-            ))}
-            {!rows.length && <tr><td colSpan={7} className="muted">{count ? "No stakeholders match. Clear the filters or add a record." : "No stakeholders yet. Use Add Stakeholder to create the first record."}</td></tr>}
-          </tbody>
-        </table>
-      </div>
+      <p className="muted">{total ? <>Showing <strong style={{ color: "var(--text)" }}>{(page - 1) * PAGE + 1}-{(page - 1) * PAGE + rows.length}</strong> of <strong style={{ color: "var(--text)" }}>{total.toLocaleString()}</strong> stakeholders</> : "No stakeholders"}</p>
+      {total > 0 && (
+        <div className="card row sp">
+          <span>{filtered ? <>Send an email to all <strong>{total.toLocaleString()}</strong> people matching this search</> : "Or tick people below to email only them"}</span>
+          <Link className="btn pri" href={filtered ? `/compose?${params()}` : "/compose"}>{filtered ? `Email all ${total.toLocaleString()} matching` : "Email everyone"}</Link>
+        </div>
+      )}
+      <ContactsTable rows={rows} emptyText="No stakeholders match. Clear the filters, add a record, or import an Excel file." />
+      {pages > 1 && (
+        <div className="row sp" style={{ marginTop: 16 }}>
+          {page > 1 ? <Link className="btn" href={href(page - 1)}>Previous</Link> : <span />}
+          <span className="muted">Page {page} of {pages.toLocaleString()}</span>
+          {page < pages ? <Link className="btn" href={href(page + 1)}>Next</Link> : <span />}
+        </div>
+      )}
     </>
   );
 }
