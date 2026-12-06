@@ -2,6 +2,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import ContactsTable from "@/components/ContactsTable";
 import { applySearch } from "@/lib/audience";
+import { getSmsStaffContext } from "@/lib/sms-auth";
 import { ROLES, ROLE_PLURAL, type Stakeholder } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -12,6 +13,7 @@ export default async function Contacts({ searchParams }: { searchParams: Promise
   const sp = await searchParams;
   const page = Math.max(1, Number(sp.page) || 1);
   const sb = await createClient();
+  const smsStaff = !!(await getSmsStaffContext());
   let q = sb.from("stakeholders").select("*", { count: "exact" }).order("id", { ascending: false }).range((page - 1) * PAGE, page * PAGE - 1);
   if (sp.role && sp.role !== "all") q = q.eq("role", sp.role);
   if (sp.status === "active") q = q.eq("active", true);
@@ -42,6 +44,7 @@ export default async function Contacts({ searchParams }: { searchParams: Promise
       <div className="row" style={{ marginBottom: 16 }}>
         <Link className="btn" href="/contacts/import">Import from Excel or CSV</Link>
         <a className="btn" href="/api/export?type=contacts">Export CSV</a>
+        {smsStaff && <a className="btn" href="/api/export?type=sms">Export SMS list</a>}
         <Link className="btn pri" href="/contacts/new">Add Stakeholder</Link>
       </div>
       <div className="row" style={{ marginBottom: 12 }}>
@@ -69,7 +72,7 @@ export default async function Contacts({ searchParams }: { searchParams: Promise
           <Link className="btn pri" href={filtered ? `/compose?${params()}` : "/compose"}>{filtered ? `Email all ${total.toLocaleString()} matching` : "Email everyone"}</Link>
         </div>
       )}
-      <ContactsTable rows={rows} emptyText="No stakeholders match. Clear the filters, add a record, or import an Excel file." />
+      <ContactsTable rows={rows} smsStaff={smsStaff} emptyText="No stakeholders match. Clear the filters, add a record, or import an Excel file." />
       {pages > 1 && (
         <div className="row sp" style={{ marginTop: 16 }}>
           {page > 1 ? <Link className="btn" href={href(page - 1)}>Previous</Link> : <span />}

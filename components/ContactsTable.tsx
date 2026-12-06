@@ -5,7 +5,7 @@ import RemoveButton from "./RemoveButton";
 import { toggleActive, toggleSmsConsent } from "@/actions/stakeholders";
 import { ROLE_LABEL, type Stakeholder } from "@/lib/types";
 
-export default function ContactsTable({ rows, emptyText }: { rows: Stakeholder[]; emptyText: string }) {
+export default function ContactsTable({ rows, emptyText, smsStaff = false }: { rows: Stakeholder[]; emptyText: string; smsStaff?: boolean }) {
   const [sel, setSel] = useState<Set<number>>(new Set());
   const toggle = (id: number) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const allOnPage = rows.length > 0 && rows.every((r) => sel.has(r.id));
@@ -33,13 +33,15 @@ export default function ContactsTable({ rows, emptyText }: { rows: Stakeholder[]
                     <input type="hidden" name="id" value={c.id} /><input type="hidden" name="next" value={String(!c.active)} />
                     <button className="btn" aria-label={`${c.active ? "Deactivate" : "Activate"} ${c.name}`}>{c.active ? "Active" : "Inactive"}</button>
                   </form>
-                  <form action={toggleSmsConsent} style={{ marginTop: 6 }}>
-                    <input type="hidden" name="id" value={c.id} />
-                    <input type="hidden" name="next" value={String(c.sms_consent_status !== "opted_in")} />
-                    <button className="btn" aria-label={`Change SMS consent for ${c.name}`}>
-                      {c.sms_consent_status === "opted_in" ? "SMS opted in" : "SMS opt in"}
-                    </button>
-                  </form>
+                  {smsStaff && (
+                    <form action={toggleSmsConsent} style={{ marginTop: 6 }}>
+                      <input type="hidden" name="id" value={c.id} />
+                      <input type="hidden" name="next" value={String(c.sms_consent_status !== "opted_in")} />
+                      <button className="btn" aria-label={`Change SMS consent for ${c.name}`}>
+                        {c.sms_consent_status === "opted_in" ? "SMS opted in" : "SMS opt in"}
+                      </button>
+                    </form>
+                  )}
                 </td>
                 <td data-label="Action"><RemoveButton id={c.id} name={c.name} /></td>
               </tr>

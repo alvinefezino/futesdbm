@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { getSmsStaffContext } from "@/lib/sms-auth";
 import { ROLES } from "@/lib/types";
 
 const row = z
@@ -35,9 +36,9 @@ export async function toggleActive(fd: FormData) {
 }
 
 export async function toggleSmsConsent(fd: FormData) {
-  const sb = await createClient();
-  const { data: { user } } = await sb.auth.getUser();
-  if (!user) return;
+  const context = await getSmsStaffContext();
+  if (!context) return; // only designated SMS staff may change consent
+  const { client: sb } = context;
   const optedIn = fd.get("next") === "true";
   await sb.from("stakeholders").update({
     sms_consent_status: optedIn ? "opted_in" : "opted_out",

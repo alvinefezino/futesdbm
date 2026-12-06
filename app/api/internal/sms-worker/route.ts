@@ -29,7 +29,8 @@ export async function POST(request: NextRequest) {
       sendLeaseSeconds: config.sendLeaseSeconds,
       sendsPerMinute: config.sendsPerMinute,
       maxConcurrent: config.maxConcurrentSends,
-      maxRuntimeMs: 45_000,
+      // Leaves room for one 15s provider request inside maxDuration (60s) and cron-job.org's ~30s timeout.
+      maxRuntimeMs: 30_000,
     }, sendSms);
     return NextResponse.json(report);
   } catch (error) {
