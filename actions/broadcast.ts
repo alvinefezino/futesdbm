@@ -70,6 +70,7 @@ export async function sendChunk(id: number, offset: number): Promise<{ error?: s
     r.ok ? sent++ : failed++;
     return { broadcast_id: id, stakeholder_id: i.s.id, subject: i.subject, message: i.message, status: r.ok ? "sent" : "failed", provider_message_id: r.ok ? r.id : null, error: r.ok ? null : r.error };
   });
-  await sb.from("broadcast_logs").insert(logs);
+  const { error: logError } = await sb.from("broadcast_logs").insert(logs);
+  if (logError) return { error: `Sent ${sent} and ${failed} failed, but saving the log failed: ${logError.message}. Do not resend this batch.`, sent, failed, next, done: true };
   return { sent, failed, next, done };
 }

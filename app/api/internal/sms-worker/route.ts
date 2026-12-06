@@ -7,6 +7,7 @@ import { createSmsWorkerStore } from "@/lib/sms-worker-store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 export async function POST(request: NextRequest) {
   const secret = process.env.SMS_WORKER_SECRET;
@@ -28,6 +29,7 @@ export async function POST(request: NextRequest) {
       sendLeaseSeconds: config.sendLeaseSeconds,
       sendsPerMinute: config.sendsPerMinute,
       maxConcurrent: config.maxConcurrentSends,
+      maxRuntimeMs: 45_000,
     }, sendSms);
     return NextResponse.json(report);
   } catch (error) {

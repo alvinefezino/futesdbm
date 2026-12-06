@@ -23,5 +23,5 @@ export async function GET(req: Request) {
     const data = await all((a, b) => sb.from("broadcast_logs").select("created_at,status,subject,message,error,stakeholders(name,email)").order("created_at", { ascending: false }).range(a, b));
     rows = data.map((r: any) => ({ created_at: r.created_at, recipient: r.stakeholders?.name ?? "", email: r.stakeholders?.email ?? "", status: r.status, subject: r.subject, message: r.message, error: r.error }));
   }
-  return new Response(Papa.unparse(rows), { headers: { "Content-Type": "text/csv", "Content-Disposition": `attachment; filename="futes-${type}.csv"` } });
+  return new Response(Papa.unparse(rows, { escapeFormulae: true }), { headers: { "Content-Type": "text/csv", "Content-Disposition": `attachment; filename="futes-${type}.csv"` } });
 }

@@ -313,3 +313,24 @@ test("a failed outcome write is surfaced and later recovers to unknown without r
   assert.equal(store.rows[0].status, "unknown");
   assert.equal(sendCount, 1);
 });
+
+test("a run waits out the rate window and sends several recipients", async () => {
+  const store = new FakeStore();
+  const template = store.rows[0];
+  store.rows = [21, 22, 23].map((id) => ({ ...template, id }));
+  let sent = 0;
+  const report = await runSmsWorker(
+    store,
+    {
+      ...options,
+      maxJobs: 10,
+      sendsPerMinute: 60, // one send per second
+      maxRuntimeMs: 30_000,
+      now: () => store.now,
+      sleep: async (ms) => { store.now += ms; },
+    },
+    async () => { sent++; return { ok: true, providerStatus: "SUCCESS" } as SmsSendResult; },
+  );
+  assert.equal(sent, 3);
+  assert.equal(report.submitted, 3);
+});

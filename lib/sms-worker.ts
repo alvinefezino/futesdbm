@@ -54,6 +54,11 @@ export type SmsWorkerOptions = {
   sendLeaseSeconds: number;
   sendsPerMinute: number;
   maxConcurrent: number;
+  // When set, a run waits out short rate/concurrency delays instead of ending, up to this total time.
+  // Leave unset to keep the old behaviour of at most one send per rate window per run.
+  maxRuntimeMs?: number;
+  sleep?: (ms: number) => Promise<void>;
+  now?: () => number;
 };
 
 export type SmsWorkerReport = {
@@ -102,6 +107,9 @@ export async function runSmsWorker(
     deferred: false,
   };
   const workerId = randomUUID();
+  const now = options.now ?? Date.now;
+  const sleep = options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  const startedAt = now();
 
   for (let index = 0; index < options.maxJobs; index++) {
     const claim = await store.claim(workerId, options.allowLive, options.claimLeaseSeconds);
@@ -160,6 +168,24 @@ export async function runSmsWorker(
         options.maxConcurrent,
         options.sendLeaseSeconds,
       );
+      // Wait out short rate/concurrency delays while this run still has time, then try the same claim again.
+      while (
+        !slot.started &&
+        (slot.errorCode === "RATE_LIMIT" || slot.errorCode === "CONCURRENCY_LIMIT") &&
+        options.maxRuntimeMs !== undefined &&
+        slot.waitMs > 0 &&
+        now() - startedAt + slot.waitMs < options.maxRuntimeMs
+      ) {
+        await sleep(slot.waitMs);
+        slot = await store.beginSend(
+          claim.id,
+          claim.claim_token,
+          clientReference,
+          options.sendsPerMinute,
+          options.maxConcurrent,
+          options.sendLeaseSeconds,
+        );
+      }
     } catch (error) {
       await store.releaseClaim(claim.id, claim.claim_token);
       throw new SmsWorkerError(error instanceof Error ? error.message : "Could not acquire SMS send slot.", report);

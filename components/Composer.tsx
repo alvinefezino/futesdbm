@@ -16,7 +16,7 @@ export default function Composer({ counts, samples, initialSegment, custom }: { 
   const [seg, setSeg] = useState<Seg>(initialSegment);
   const [excl, setExcl] = useState(true);
   const [subject, setSubject] = useState("FUTES Notice");
-  const [body, setBody] = useState("Dear {first_name},\n\nThis is an official notice from FUTES (futes.edu.ng). Please log into your university stakeholder portal to review your schedule.");
+  const [body, setBody] = useState("Dear {first_name},\n\nThis is an official notice from FUTES (futes.edu.ng).");
   const [msg, setMsg] = useState<{ text: string; bad?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
@@ -27,6 +27,7 @@ export default function Composer({ counts, samples, initialSegment, custom }: { 
   const sample = custom ? custom.sample : samples[seg];
 
   const send = async () => {
+    if (!window.confirm(`Send this email to ${matched.toLocaleString()} people? This cannot be undone.`)) return;
     setBusy(true); setMsg(null); setProgress(null);
     const s = await startBroadcast({ audience: custom ? custom.audience : { kind: "segment", segment: seg, excludeInactive: excl }, subject, body });
     if ("error" in s) { setMsg({ text: s.error, bad: true }); setBusy(false); return; }
