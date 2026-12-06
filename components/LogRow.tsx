@@ -2,7 +2,21 @@ import { ROLE_LABEL, type Role } from "@/lib/types";
 
 export type LogWithPerson = { id: number; status: string; subject: string | null; message: string; error: string | null; created_at: string; stakeholders: { name: string; role: Role; email: string; matric_no: string | null } | null };
 export const stamp = (iso: string) => new Date(iso).toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short" });
-export const Status = ({ s }: { s: string }) => <strong className={s === "failed" ? "bad" : s === "delivered" ? "ok" : "muted"}>{s === "failed" ? "Failed" : s === "delivered" ? "Delivered" : s === "sent" ? "Sent" : "Queued"}</strong>;
+const STATUS_LABELS: Record<string, string> = {
+  cancelled: "Cancelled",
+  delivered: "Delivered",
+  dry_run: "Dry run",
+  failed: "Failed",
+  queued: "Queued",
+  sent: "Sent",
+  skipped: "Skipped",
+  submitted: "Submitted",
+  unknown: "Unknown outcome",
+};
+export const Status = ({ s }: { s: string }) => {
+  const label = STATUS_LABELS[s] ?? s.replace(/_/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+  return <strong className={s === "failed" ? "bad" : s === "delivered" ? "ok" : "muted"}>{label}</strong>;
+};
 
 export default function LogRow({ l }: { l: LogWithPerson }) {
   return (

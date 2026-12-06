@@ -29,7 +29,7 @@ export default async function Overview() {
     sb.from("broadcast_logs").select("*, stakeholders(name, role, email, matric_no)").order("created_at", { ascending: false }).limit(6),
   ]);
   const n = (i: number) => byRole[i];
-  const rate = logTotal ? Math.round(((logTotal - failed) / logTotal) * 100) : 0;
+  const rate = logTotal ? Math.round((delivered / logTotal) * 100) : 0;
   const f = (x: number) => x.toLocaleString();
 
   return (
@@ -56,7 +56,7 @@ export default async function Overview() {
               <span className="muted">Total Dispatched: <strong style={{ color: "var(--text)" }}>{f(logTotal)}</strong></span>
               <span className="muted">Delivered: <strong style={{ color: "var(--text)" }}>{f(delivered)}</strong></span>
               <span className="muted">Failed: <strong style={{ color: "var(--text)" }}>{f(failed)}</strong></span>
-              <span className="muted">Success Rate: <strong className="ok">{rate}%</strong></span>
+              <span className="muted">Delivery Rate: <strong className="ok">{rate}%</strong></span>
             </div>
             <div className="row sp" style={{ marginTop: 16 }}><span className="muted">Stakeholder Distribution</span><span className="muted">{f(total)} verified records</span></div>
             <div className="dist" role="img" aria-label="Stakeholder distribution">{total > 0 && ROLES.map((r, i) => <i key={r} style={{ width: `${(n(i) / total) * 100}%`, background: COLOR[r] }} />)}</div>
